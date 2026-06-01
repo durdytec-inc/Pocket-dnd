@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pocket D&D PoC</title>
+    <style>
+        body {
+            font-family: 'Courier New', Courier, monospace;
+            background-color: #1a1a1a;
+            color: #f0ead6;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        #game-container {
+            max-width: 500px;
+            width: 100%;
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+            border: 2px solid #8b0000;
+        }
+        h1, h2 {
+            text-align: center;
+            color: #ff4500;
+        }
+        .btn {
+            display: block;
+            width: 100%;
+            background: #8b0000;
+            color: white;
+            border: none;
+            padding: 12px;
+            margin: 10px 0;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .btn:hover { background: #ba0000; }
+        #log {
+            background: #111;
+            padding: 15px;
+            height: 150px;
+            overflow-y: auto;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            font-size: 14px;
+            border: 1px solid #444;
+        }
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            font-weight: bold;
+            background: #333;
+            padding: 10px;
+            border-radius: 5px;
+        }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <h1>Pocket D&D</h1>
+    
+    <!-- SCREEN 1: CHARACTER SELECTION -->
+    <div id="char-sel">
+        <h2>Choose Your Hero</h2>
+        <button class="btn" onclick="startGame('Warrior', 30, 4)">Warrior (High HP, +4 Attack)</button>
+        <button class="btn" onclick="startGame('Mage', 20, 6)">Mage (Glass Cannon, +6 Attack)</button>
+        <button class="btn" onclick="startGame('Rogue', 24, 5)">Rogue (Balanced, +5 Attack)</button>
+    </div>
+
+    <!-- SCREEN 2: COMBAT ZONE -->
+    <div id="combat-zone" class="hidden">
+        <div class="stats">
+            <div>Hero: <span id="p-name"></span> (<span id="p-hp"></span> HP)</div>
+            <div style="color: #ff4500;">Goblin (<span id="m-hp"></span> HP)</div>
+        </div>
+        
+        <div id="log"></div>
+        
+        <button id="action-btn" class="btn" onclick="takeTurn()">Roll d20 & Attack!</button>
+        <button id="restart-btn" class="btn hidden" onclick="resetGame()">Play Again</button>
+    </div>
+</div>
+
+<script>
+    // Game State
+    let player = { name: "", hp: 0, maxHp: 0, modifier: 0 };
+    let monster = { name: "Goblin", hp: 15, ac: 12, dmg: 5 }; // AC = Armor Class
+
+    const logEl = document.getElementById('log');
+
+    function startGame(className, hp, mod) {
+        player.name = className;
+        player.hp = hp;
+        player.maxHp = hp;
+        player.modifier = mod;
+
+        // Reset monster
+        monster.hp = 15;
+
+        // Swap Screens
+        document.getElementById('char-sel').classList.add('hidden');
+        document.getElementById('combat-zone').classList.remove('hidden');
+        document.getElementById('restart-btn').classList.add('hidden');
+        document.getElementById('action-btn').classList.remove('hidden');
+
+        logEl.innerHTML = `<p style="color: #edcd45">A wild Goblin appears! Defeat it!</p>`;
+        updateUI();
+    }
+
+    function updateUI() {
+        document.getElementById('p-name').innerText = player.name;
+        document.getElementById('p-hp').innerText = player.hp;
+        document.getElementById('m-hp').innerText = monster.hp;
+        logEl.scrollTop = logEl.scrollHeight; // Auto-scrolls the log
+    }
+
+    function rollDice(sides) {
+        return Math.floor(Math.random() * sides) + 1;
+    }
+
+    function takeTurn() {
+        // --- PLAYER'S TURN ---
+        let d20Roll = rollDice(20);
+        let totalAttack = d20Roll + player.modifier;
+        
+        logEl.innerHTML += `<p>🎲 You rolled a ${d20Roll} (+${player.modifier}) = <b>${totalAttack}</b> vs Goblin AC (${monster.ac})</p>`;
+
+        if (totalAttack >= monster.ac) {
+            let dmg = rollDice(6) + 2; // 1d6 + 2 damage
+            monster.hp -= dmg;
+            logEl.innerHTML += `<p style="color: #4caf50">💥 Hit! You deal ${dmg} damage to the Goblin.</p>`;
+        } else {
+            logEl.innerHTML += `<p style="color: #888">❌ Miss! The Goblin dodges your strike.</p>`;
+        }
+
+        // Check if Monster Died
+        if (monster.hp <= 0) {
+            monster.hp = 0;
+            logEl.innerHTML += `<p style="color: #edcd45; font-size: 18px;">🏆 VICTORY! You Have Slain the Goblin!</p>`;
+            endGame();
+            updateUI();
+            return;
+        }
+
+        // --- MONSTER'S TURN ---
+        let monsterRoll = rollDice(20) + 2;
+        logEl.innerHTML += `<p>👹 Goblin attacks back! (Roll: ${monsterRoll})</p>`;
+        
+        if (monsterRoll >= 10) { // Simple target number for monster
+            let monsterDmg = rollDice(4); // 1d4 damage
+            player.hp -= monsterDmg;
+            logEl.innerHTML += `<p style="color: #f44336">🩸 Ouch! Goblin hits you for ${monsterDmg} damage.</p>`;
+        } else {
+            logEl.innerHTML += `<p style="color: #888">🛡️ You block the Goblin's attack.</p>`;
+        }
+
+        // Check if Player Died
+        if (player.hp <= 0) {
+            player.hp = 0;
+            logEl.innerHTML += `<p style="color: #f44336; font-size: 18px;">💀 YOU DIED! Game Over.</p>`;
+            endGame();
+        }
+
+        updateUI();
+    }
+
+    function endGame() {
+        document.getElementById('action-btn').classList.add('hidden');
+        document.getElementById('restart-btn').classList.remove('hidden');
+    }
+
+    function resetGame() {
+        document.getElementById('char-sel').classList.remove('hidden');
+        document.getElementById('combat-zone').classList.add('hidden');
+    }
+</script>
+
+</body>
+</html>
